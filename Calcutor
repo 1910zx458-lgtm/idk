@@ -1,0 +1,384 @@
+from IPython.display import HTML, display
+
+html_code = r"""
+<style>
+:root{
+  --accent:#007aff;
+  --glass: rgba(255,255,255,0.22);
+  --glass-strong: rgba(255,255,255,0.40);
+  --glass-dark: rgba(24,24,25,0.5);
+  --card-radius:28px;
+  --btn-radius:16px;
+  --shadow-1: 0 18px 50px rgba(0,0,0,0.35);
+}
+
+/* page */
+body{ font-family: -apple-system, "SF Pro Text", BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: linear-gradient(180deg,#eef2fb,#f7f9fc); padding:18px; }
+
+/* container */
+.calc-root { width: 380px; margin: 26px auto; transition: all .45s ease; position: relative; }
+
+/* mac window control buttons */
+.window-bar {
+  display:flex;
+  gap:10px;
+  position:absolute;
+  left:18px;
+  top:-18px;
+  z-index:999;
+  align-items:center;
+}
+.wbtn {
+  width:14px; height:14px; border-radius:50%;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.12), inset 0 -2px 4px rgba(255,255,255,0.12);
+  cursor:pointer;
+  transition: transform .12s ease, box-shadow .12s;
+}
+.wbtn:hover { transform: translateY(-2px) scale(1.06); }
+.close { background:#ff5f57; }
+.min { background:#ffbd2e; }
+.max { background:#28c840; }
+
+/* mode toggle */
+.mode-row { display:flex; justify-content:flex-end; margin-bottom:12px; }
+.mode-toggle { padding:8px 14px; border-radius:18px; background:var(--accent); color:white; font-weight:600; cursor:pointer; box-shadow: 0 8px 22px rgba(0,122,255,0.22); transition: transform .18s;}
+.mode-toggle:hover { transform: translateY(-2px) scale(1.03); }
+
+/* card (glass + 3d) */
+.calculator {
+  background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.06));
+  border-radius: var(--card-radius);
+  padding:24px;
+  box-shadow: var(--shadow-1);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  transition: transform .28s cubic-bezier(.2,.9,.2,1), box-shadow .28s;
+  position: relative;
+  overflow: visible;
+}
+
+/* more 3D depth when "maximized" */
+.calculator.maximized { transform: scale(1.03); box-shadow: 0 30px 80px rgba(0,0,0,0.5); }
+
+/* screen = macOS style O2 */
+.screen {
+  height:96px;
+  border-radius:14px;
+  background: linear-gradient(180deg,#0b0b0c,#141416); /* dark panel */
+  padding:12px 16px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  box-shadow: inset 0 6px 18px rgba(255,255,255,0.02), 0 6px 24px rgba(0,0,0,0.4);
+  color:#fff;
+  border: 1px solid rgba(0,122,255,0.12); /* subtle blue border for macOS look */
+  margin-bottom:18px;
+  position:relative;
+  overflow:hidden;
+}
+
+/* value auto-scale, white text, monospace feel */
+.value { font-weight:700; color:#fff; font-size:40px; line-height:1; transform-origin: right center; transition: transform .12s linear; padding-right:6px; white-space:nowrap; letter-spacing:0.6px; }
+
+/* hint small */
+.hint { position:absolute; left:12px; top:10px; font-size:12px; color:rgba(255,255,255,0.5); }
+
+/* keypad grid */
+.btn-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
+
+/* button base (real 3D look) */
+.btn {
+  border-radius: var(--btn-radius);
+  padding:16px;
+  text-align:center;
+  font-size:20px;
+  cursor:pointer;
+  user-select:none;
+  background: linear-gradient(180deg, rgba(255,255,255,0.88), rgba(245,245,250,0.88));
+  color:#041026;
+  box-shadow: 0 16px 30px rgba(0,0,0,0.18), inset 0 -6px 14px rgba(255,255,255,0.6);
+  transition: transform .12s cubic-bezier(.2,.9,.2,1), box-shadow .12s, filter .12s;
+  will-change: transform;
+}
+
+/* for dark variant invert button shading */
+.dark .btn {
+  background: linear-gradient(180deg, rgba(60,60,63,0.95), rgba(40,40,43,0.95));
+  color:#fff;
+  box-shadow: 0 14px 28px rgba(0,0,0,0.45), inset 0 4px 12px rgba(255,255,255,0.02);
+}
+
+/* hover: H1 enlarge (smooth) */
+.btn:hover { transform: translateY(-8px) scale(1.08); box-shadow: 0 26px 48px rgba(0,0,0,0.28); }
+
+/* active: real 3D press (sink effect) */
+.btn:active { transform: translateY(2px) scale(0.96); box-shadow: 0 8px 18px rgba(0,0,0,0.12); }
+
+/* operator style - blue glossy */
+.op { background: linear-gradient(180deg,var(--accent), #0066df); color:#fff; box-shadow: 0 16px 44px rgba(0,122,255,0.32); }
+.op:hover{ filter:brightness(1.03); }
+
+/* zero double width */
+.zero { grid-column: span 2; }
+
+/* history */
+.history { margin-top:12px; border-radius:12px; padding:8px; background: rgba(255,255,255,0.04); max-height:160px; overflow:auto; font-size:14px; color:rgba(0,0,0,0.7); }
+.dark .history { background: rgba(255,255,255,0.02); color:#ddd; }
+.history-item { padding:8px; border-radius:8px; display:flex; justify-content:space-between; gap:8px; align-items:center; margin-bottom:6px; border:1px solid rgba(255,255,255,0.02); }
+.history-item:hover { background: rgba(255,255,255,0.02); cursor:pointer; }
+
+/* small */
+.hbtn { background: transparent; border: none; color: var(--accent); cursor:pointer; font-weight:600; padding:4px 8px; border-radius:8px; }
+.hbtn:hover { background: rgba(0,0,0,0.05); }
+
+/* responsive */
+@media (max-width:420px){
+  .calc-root { width: 92%; }
+  .value { font-size:34px; }
+}
+</style>
+
+<div id="root" class="calc-root" role="application" aria-label="Calculator">
+  <div class="window-bar">
+    <div class="wbtn close" id="w_close" title="Close"></div>
+    <div class="wbtn min" id="w_min" title="Minimize"></div>
+    <div class="wbtn max" id="w_max" title="Maximize"></div>
+  </div>
+
+  <div class="mode-row">
+    <div id="modeBtn" class="mode-toggle" title="Toggle Dark/Light">Dark</div>
+  </div>
+
+  <div id="card" class="calculator" aria-live="polite">
+    <div class="screen" id="screen">
+      <div class="hint">Calculator</div>
+      <div class="value" id="value">0</div>
+    </div>
+
+    <div class="btn-grid" id="grid">
+      <div class="btn" data-key="C">C</div>
+      <div class="btn" data-key="DEL">⌫</div>
+      <div class="btn" data-key="%">%</div>
+      <div class="btn op" data-key="÷">÷</div>
+
+      <div class="btn" data-key="7">7</div>
+      <div class="btn" data-key="8">8</div>
+      <div class="btn" data-key="9">9</div>
+      <div class="btn op" data-key="×">×</div>
+
+      <div class="btn" data-key="4">4</div>
+      <div class="btn" data-key="5">5</div>
+      <div class="btn" data-key="6">6</div>
+      <div class="btn op" data-key="-">−</div>
+
+      <div class="btn" data-key="1">1</div>
+      <div class="btn" data-key="2">2</div>
+      <div class="btn" data-key="3">3</div>
+      <div class="btn op" data-key="+">+</div>
+
+      <div class="btn zero" data-key="0">0</div>
+      <div class="btn" data-key=".">.</div>
+      <div class="btn op" data-key="=">=</div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+      <div style="font-size:13px; color:rgba(0,0,0,0.55);">History</div>
+      <div><button id="clearHist" class="hbtn">Clear</button></div>
+    </div>
+    <div class="history" id="history" aria-label="History"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Elements ---------- */
+const valueEl = document.getElementById('value');
+const historyEl = document.getElementById('history');
+const clearHistBtn = document.getElementById('clearHist');
+const modeBtn = document.getElementById('modeBtn');
+const root = document.getElementById('root');
+const card = document.getElementById('card');
+const w_close = document.getElementById('w_close');
+const w_min = document.getElementById('w_min');
+const w_max = document.getElementById('w_max');
+
+let expr = "0";
+let history = [];
+
+/* ---------- Audio click (small) ---------- */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playClick(){
+  try{
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = 950;
+    g.gain.value = 0.0016;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    setTimeout(()=>{ o.frequency.value = 700; }, 70);
+    setTimeout(()=>{ g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.12); o.stop(audioCtx.currentTime + 0.13); }, 110);
+  }catch(e){/* ignore */ }
+}
+
+/* ---------- Helpers ---------- */
+function updateScreen(){
+  valueEl.textContent = expr;
+  const len = expr.length;
+  const scale = Math.max(0.5, Math.min(1, (18 / Math.log2(Math.max(len,2)))));
+  valueEl.style.transform = `scale(${scale})`;
+}
+
+function toEvalString(s){
+  return s.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/%/g,'/100');
+}
+
+function computeExpression(s){
+  try{
+    const e = toEvalString(s);
+    if(/[a-zA-Z]/.test(e)) return "Error";
+    const res = Function('"use strict"; return (' + e + ')')();
+    if(!isFinite(res)) return "Error";
+    const fixed = (Math.abs(res) < 1e12 && Math.abs(res) !== Math.floor(Math.abs(res))) ? Number(res.toFixed(10)) : res;
+    return String(fixed);
+  }catch{ return "Error"; }
+}
+
+/* ---------- History ---------- */
+function pushHistory(input, result){
+  history.unshift({ input, result, ts: Date.now() });
+  if(history.length>60) history.pop();
+  renderHistory();
+}
+
+function renderHistory(){
+  historyEl.innerHTML = '';
+  history.forEach((h, idx) => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    div.innerHTML = `<div style="opacity:.92;">${h.input} = <strong>${h.result}</strong></div>
+                     <div><button class="hbtn" data-idx="${idx}">Load</button></div>`;
+    historyEl.appendChild(div);
+  });
+  // attach handlers
+  document.querySelectorAll('.hbtn[data-idx]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const i = parseInt(btn.getAttribute('data-idx'));
+      if(history[i]) { expr = history[i].result; updateScreen(); }
+    });
+  });
+}
+
+clearHistBtn.addEventListener('click', ()=>{ history=[]; renderHistory(); });
+
+/* ---------- Core input logic ---------- */
+function addKey(k){
+  playClick();
+  if(k === 'C'){ expr = "0"; updateScreen(); return; }
+  if(k === 'DEL'){ expr = expr.slice(0,-1) || "0"; updateScreen(); return; }
+  if(k === '='){
+    const res = computeExpression(expr);
+    if(res !== "Error") pushHistory(expr, res);
+    expr = res;
+    updateScreen();
+    return;
+  }
+  if(k === '%'){
+    const r = computeExpression(expr + "/100");
+    if(r!=="Error"){ pushHistory(expr+"%", r); expr = r; updateScreen(); } else { expr="Error"; updateScreen(); }
+    return;
+  }
+
+  // prevent two operators in a row
+  const ops = ['+','−','-','×','÷','*','/'];
+  const last = expr.slice(-1);
+  if((ops.includes(k) || k === '.')){
+    if(expr === "0" && ops.includes(k)) return;
+    if(ops.includes(last) && ops.includes(k)){
+      expr = expr.slice(0,-1) + k;
+      updateScreen(); return;
+    }
+    if(k === '.'){
+      let idx = Math.max(expr.lastIndexOf('+'), expr.lastIndexOf('-'), expr.lastIndexOf('×'), expr.lastIndexOf('÷'), expr.lastIndexOf('*'), expr.lastIndexOf('/'));
+      const cur = expr.slice(idx+1);
+      if(cur.includes('.')) return;
+    }
+  }
+
+  if(expr === "0" && /[0-9.]/.test(k)){
+    expr = k;
+  } else {
+    expr += k;
+  }
+  updateScreen();
+}
+
+/* attach button handlers */
+document.querySelectorAll('.btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    const k = b.getAttribute('data-key');
+    b.style.transform = 'scale(0.96)';
+    setTimeout(()=>{ b.style.transform = ''; }, 120);
+    addKey(k);
+  });
+});
+
+/* keyboard support */
+document.addEventListener('keydown', (e)=>{
+  if(e.repeat) return;
+  const k = e.key;
+  if(/^[0-9]$/.test(k)) addKey(k);
+  else if(k==='Enter' || k==='=') addKey('=');
+  else if(k==='Backspace') addKey('DEL');
+  else if(k==='Escape') addKey('C');
+  else if(k==='.') addKey('.');
+  else if(k==='+') addKey('+');
+  else if(k==='-') addKey('−');
+  else if(k==='*') addKey('×');
+  else if(k==='/') addKey('÷');
+});
+
+/* ---------- macOS window controls ---------- */
+/* Close: hide card; Minimize: collapse to small bar; Maximize: toggle wider/maximised */
+let minimized=false, maximized=false;
+w_close.addEventListener('click', ()=>{ card.style.display='none'; });
+w_min.addEventListener('click', ()=>{
+  if(!minimized){
+    card.style.transition='height .25s, transform .25s';
+    card.style.transform='scaleY(0.04)';
+    setTimeout(()=>{ card.style.display='none'; minimized=true; }, 260);
+    // create small restore bar
+    const restore = document.createElement('div');
+    restore.id='restoreBar';
+    restore.style.width='160px';
+    restore.style.margin='10px auto';
+    restore.style.padding='8px 12px';
+    restore.style.background='rgba(0,0,0,0.06)';
+    restore.style.borderRadius='10px';
+    restore.style.textAlign='center';
+    restore.style.cursor='pointer';
+    restore.textContent='Restore Calculator';
+    restore.addEventListener('click', ()=>{
+      restore.remove(); card.style.display='block'; card.style.transform='scaleY(0)'; setTimeout(()=>{ card.style.transform='scaleY(1)'; },20); minimized=false;
+    });
+    document.getElementById('root').appendChild(restore);
+  }
+});
+w_max.addEventListener('click', ()=>{
+  maximized = !maximized;
+  if(maximized){ card.classList.add('maximized'); card.style.width='96%'; } else { card.classList.remove('maximized'); card.style.width=''; }
+});
+
+/* dark mode toggle */
+modeBtn.addEventListener('click', ()=>{
+  
+  document.body.classList.toggle('dark');
+  root.classList.toggle('dark');
+  modeBtn.textContent = document.body.classList.contains('dark') ? 'Light' : 'Dark';
+});
+
+/* init */
+updateScreen(); renderHistory();
+</script>
+"""
+
+display(HTML(html_code))
